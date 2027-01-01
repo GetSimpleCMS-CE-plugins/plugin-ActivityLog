@@ -67,4 +67,10 @@ $i18n = [
 	'al_lang_ev_file_upload'	=> 'File uploaded',
 	'al_lang_ev_backup_request'	=> 'Backup requested',
 
+	'al_lang_ev_file_delete'		=> 'File deleted',
+	'al_lang_ev_file_rename'		=> 'File renamed',
+	'al_lang_folder'		=> 'Folder',
+	'al_lang_from'		=> 'Was',
+	'al_lang_via_simplepress'		=> 'SimplePress',
+
 ];

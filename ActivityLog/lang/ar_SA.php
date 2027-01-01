@@ -67,4 +67,10 @@ $i18n = [
 	'al_lang_ev_file_upload'	=> 'رفع ملف',
 	'al_lang_ev_backup_request'	=> 'طلب نسخ احتياطي',
 
+	'al_lang_ev_file_delete'		=> 'حذف ملف',
+	'al_lang_ev_file_rename'		=> 'إعادة تسمية ملف',
+	'al_lang_folder'		=> 'المجلد',
+	'al_lang_from'		=> 'كان',
+	'al_lang_via_simplepress'		=> 'SimplePress',
+
 ];

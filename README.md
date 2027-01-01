@@ -24,8 +24,52 @@ No database changes. Log data lives in `data/other/logs/`.
 | Page saved | `changedata-aftersave` | Autosave requests are logged too (`meta.autosave=true`); in this core they save the real page. Create/update is detected. |
 | Page deleted | `page-delete` | Target is the page id. |
 | File uploaded | `file-uploaded` | Final stored filename plus the original name. |
+| File deleted | `file-deleted`* | Target is the stored filename; `meta.path` holds the sub-folder, `meta.type=folder` marks a folder. |
+| File renamed | `simplepress-media-renamed`* | Target is the new name; `meta.from` is the previous name. |
 | Backup requested | `archive-backup` | Fires before the archive is built; `zip.php` has no hook, so this is a **request**, not a completion. |
 | Failed login | read from core | Parsed from `data/other/logs/failedlogins.log` at display time. |
+
+\* Those hooks are added by the upstream patch described in
+[`docs/upstream-hooks.md`](docs/upstream-hooks.md). Until it lands, the same
+operations are recorded by the request observer in `inc/observe.php`, which
+verifies the result on disk at shutdown (see below).
+
+### File manager coverage
+
+The plugin records the file manager of the core **and** the media manager of
+the bundled **SimplePress** plugin:
+
+| Operation | Core (`upload.php` / `deletefile.php`) | SimplePress (`upload.php?action=wp_simple_…`) |
+|---|---|---|
+| Upload | `file-uploaded` (already hooked) | `wp_simple_async_upload` — one row per file, `meta.by=simplepress` |
+| Delete file | `file_delete` (upstream `file-deleted` hook, or the observer) | `wp_simple_media_delete` — one row per path |
+| Delete folder | `file_delete` with `meta.type=folder` | — (SimplePress has no folder delete) |
+| Rename | — (the core has no rename) | `wp_simple_media_rename`, `wp_simple_media_rename_folder` |
+
+How it works, in order of preference:
+
+1. **Official hooks** — `file-deleted`, `folder-deleted` from the core patch and
+   `simplepress-media-uploaded` / `-deleted` / `-renamed` from the SimplePress
+   patch. They carry the outcome directly.
+2. **Request observer** (`inc/observe.php`) — runs while plugins are included
+   (before `exec_action('common')`, so before SimplePress can `exit`), keeps
+   the intent of the request and, in a shutdown function, compares the upload
+   directory with what it was before. A row is written only for a real change
+   on disk; a request that was rejected (bad nonce, bad session, traversal
+   path) writes nothing.
+
+Notes and limits:
+
+- Nothing is logged unless the request carries a valid session cookie **and**
+  the same nonce the target action checks.
+- Paths coming from the request are validated (`..`, absolute paths, control
+  characters); everything is resolved under `data/uploads/`.
+- SimplePress' *replace* and *crop* actions are not logged in this version.
+- When both an official hook and the observer see the same request, only the
+  hook writes (`al_official_logged`), so no duplicate rows.
+- The observer relies on SimplePress' current action names and form fields
+  (`sp_nonce`, `path`, `paths`, `name`). If a future SimplePress renames them
+  the observer stops matching — the upstream hooks are the durable path.
 
 ### Failed-login coverage
 
@@ -49,9 +93,10 @@ touch it.
 - `data/other/logs/activitylog-state.json` — last lazy-prune timestamp.
 - `data/other/logs/activitylog.lock` — dedicated lock covering rotation, append,
   prune and clear.
-- Rotation: one previous file (`activitylog.1.jsonl`) is kept; the active file
-  rotates at 5 MB. Both files are read, pruned and cleared together, so the
-  rotated file cannot outlive the retention period.
+- Rotation: the active file rotates at 5 MB and up to 5 generations are kept
+  (`activitylog.1.jsonl` … `activitylog.5.jsonl`, configurable 1–20). Every
+  generation is read, pruned and cleared together, so a rotated file cannot
+  outlive the retention period.
 - The `logs/` directory ships with a deny-all `.htaccess`.
 
 Record shape:

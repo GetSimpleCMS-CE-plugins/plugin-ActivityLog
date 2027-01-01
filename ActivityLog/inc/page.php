@@ -34,7 +34,7 @@ function al_t($suffix) {
 }
 
 function al_event_label($event) {
-	$known = array('login_success', 'login_failed', 'logout', 'page_save', 'page_delete', 'file_upload', 'backup_request');
+	$known = array('login_success', 'login_failed', 'logout', 'page_save', 'page_delete', 'file_upload', 'file_delete', 'file_rename', 'backup_request');
 	if (in_array($event, $known, true)) return al_t('ev_' . $event);
 	return (string)$event;
 }
@@ -219,7 +219,7 @@ function al_render_page() {
 					<label><?php echo al_h(al_t('event')); ?></label>
 					<select name="ev">
 						<option value=""><?php echo al_h(al_t('all_events')); ?></option>
-						<?php foreach (array('login_success','login_failed','logout','page_save','page_delete','file_upload','backup_request') as $ev): ?>
+						<?php foreach (array('login_success','login_failed','logout','page_save','page_delete','file_upload','file_delete','file_rename','backup_request') as $ev): ?>
 							<option value="<?php echo al_h($ev); ?>"<?php echo $filters['event'] === $ev ? ' selected' : ''; ?>><?php echo al_h(al_event_label($ev)); ?></option>
 						<?php endforeach; ?>
 					</select>
@@ -260,8 +260,8 @@ function al_render_page() {
 						$badge = 'muted';
 						if ($ev === 'login_success') $badge = 'ok';
 						elseif ($ev === 'login_failed') $badge = 'bad';
-						elseif ($ev === 'page_delete') $badge = 'warn';
-						elseif ($ev === 'page_save' || $ev === 'file_upload') $badge = '';
+						elseif ($ev === 'page_delete' || $ev === 'file_delete') $badge = 'warn';
+						elseif ($ev === 'page_save' || $ev === 'file_upload' || $ev === 'file_rename') $badge = '';
 					?>
 						<tr>
 							<td class="al-when"><?php echo al_h(date('Y-m-d H:i:s', (int)$row['t'])); ?></td>
@@ -366,6 +366,18 @@ function al_details($row) {
 	}
 	if (isset($row['meta']['original']) && is_string($row['meta']['original']) && $row['meta']['original'] !== '' && $row['meta']['original'] !== $target) {
 		$parts[] = '<span class="al-note">' . al_h(al_t('original') . ': ' . $row['meta']['original']) . '</span>';
+	}
+	if (isset($row['meta']['from']) && is_string($row['meta']['from']) && $row['meta']['from'] !== '' && $row['meta']['from'] !== $target) {
+		$parts[] = '<span class="al-note">' . al_h(al_t('from') . ': ' . $row['meta']['from']) . '</span>';
+	}
+	if (isset($row['meta']['path']) && is_string($row['meta']['path']) && $row['meta']['path'] !== '') {
+		$parts[] = '<span class="al-note">' . al_h(al_t('folder') . ': ' . $row['meta']['path']) . '</span>';
+	}
+	if (isset($row['meta']['type']) && $row['meta']['type'] === 'folder') {
+		$parts[] = '<span class="al-note">' . al_h(al_t('folder')) . '</span>';
+	}
+	if (isset($row['meta']['by']) && $row['meta']['by'] === 'simplepress') {
+		$parts[] = '<span class="al-note">' . al_h(al_t('via_simplepress')) . '</span>';
 	}
 	if (isset($row['result']) && is_string($row['result']) && $row['result'] !== '' && $row['result'] !== 'ok') {
 		$parts[] = '<span class="al-fail">' . al_h(al_t('failed') . ': ' . $row['result']) . '</span>';

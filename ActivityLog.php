@@ -3,7 +3,7 @@
  * Plugin Name: Activity Log
  * Plugin ID: ActivityLog
  * Description: Read-only audit trail of logins, logouts and admin activity, with retention management.
- * Version: 0.2.0
+ * Version: 0.3.0
  * Author: Fahad4x4
  * Author URI: https://github.com/fahad4x4
  */
@@ -16,11 +16,17 @@ $al_id = basename(__FILE__, '.php');
 i18n_merge($al_id) || i18n_merge($al_id, 'en_US');
 
 require_once(GSPLUGINPATH . 'ActivityLog/inc/store.php');
+require_once(GSPLUGINPATH . 'ActivityLog/inc/observe.php');
+
+# Media observer (see inc/observe.php). It must run while plugins are being
+# included — before exec_action('common'), otherwise SimplePress' own AJAX
+# handler exits the request before we can see anything.
+al_observe_request();
 
 register_plugin(
 	$al_id,
 	i18n_r($al_id . '/al_lang_Title'),
-	'0.2.0',
+	'0.3.0',
 	'Fahad4x4',
 	'https://github.com/fahad4x4',
 	i18n_r($al_id . '/al_lang_Description'),
@@ -40,6 +46,15 @@ add_action('changedata-aftersave', 'al_hook_page_save');
 add_action('page-delete', 'al_hook_page_delete');
 add_action('file-uploaded', 'al_hook_file_upload');
 add_action('archive-backup', 'al_hook_backup');
+
+# File/folder deletion and SimplePress media. The core and SimplePress hooks
+# below exist only after the upstream patch (see docs/upstream-hooks.md); until
+# then al_observe_request() covers the same operations from the request.
+add_action('file-deleted', 'al_hook_file_deleted');
+add_action('folder-deleted', 'al_hook_folder_deleted');
+add_action('simplepress-media-uploaded', 'al_hook_sp_media', array('upload'));
+add_action('simplepress-media-deleted', 'al_hook_sp_media', array('delete'));
+add_action('simplepress-media-renamed', 'al_hook_sp_media', array('rename'));
 
 # Retention / delete actions must run before any page output, because load.php
 # renders the admin header before calling our page function. They are gated by
@@ -109,6 +124,79 @@ function al_hook_file_upload() {
 	al_log_append('file_upload', $final, array(
 		'original' => isset($file) ? (string)$file : '',
 	), null, $result);
+}
+
+/**
+ * Core hook the upstream patch adds in admin/deletefile.php after
+ * delete_upload(): $file, $path and $status are script globals there, exactly
+ * like $status in the page-delete handler above.
+ */
+function al_hook_file_deleted() {
+	global $file, $path, $status;
+	$name = isset($file) ? basename((string)$file) : '';
+	if ($name === '') return;
+	$GLOBALS['al_official_logged'] = true;
+	$meta = al_observe_meta(isset($path) ? (string)$path : '');
+	$ok = isset($status) ? ($status === 'success') : true;
+	al_log_append('file_delete', $name, $meta, null, $ok ? 'ok' : 'error');
+}
+
+/** Upstream patch in admin/deletefile.php after rmdir() for folders. */
+function al_hook_folder_deleted() {
+	global $folder, $path, $status;
+	$name = isset($folder) ? basename((string)$folder) : '';
+	if ($name === '') return;
+	$GLOBALS['al_official_logged'] = true;
+	$meta = al_observe_meta(isset($path) ? (string)$path : '');
+	$meta['type'] = 'folder';
+	$ok = isset($status) ? ($status === 'success') : true;
+	al_log_append('file_delete', $name, $meta, null, $ok ? 'ok' : 'error');
+}
+
+/**
+ * Upstream hooks added to SimplePress' media handlers. They publish
+ * $GLOBALS['sp_media_event'] (see docs/upstream-hooks.md); when the payload is
+ * missing the handler stays silent and the request observer handles the case.
+ */
+function al_hook_sp_media($action) {
+	$e = isset($GLOBALS['sp_media_event']) && is_array($GLOBALS['sp_media_event']) ? $GLOBALS['sp_media_event'] : array();
+	if (empty($e)) return;
+	$GLOBALS['al_official_logged'] = true;
+
+	if ($action === 'upload') {
+		$files = isset($e['files']) && is_array($e['files']) ? $e['files'] : array();
+		foreach ($files as $f) {
+			$name = isset($f['name']) ? basename((string)$f['name']) : '';
+			if ($name === '') continue;
+			$meta = al_observe_meta(isset($f['path']) ? (string)$f['path'] : '');
+			$meta['by'] = 'simplepress';
+			if (!empty($f['original'])) $meta['original'] = (string)$f['original'];
+			al_log_append('file_upload', $name, $meta, null, 'ok');
+		}
+	} elseif ($action === 'delete') {
+		$paths = isset($e['paths']) && is_array($e['paths']) ? $e['paths'] : array();
+		$failed = isset($e['errors']) && is_array($e['errors']) ? $e['errors'] : array();
+		foreach ($paths as $rel) {
+			$rel = (string)$rel;
+			if ($rel === '') continue;
+			$dir = dirname($rel);
+			$meta = al_observe_meta($dir === '.' ? '' : $dir);
+			$meta['by'] = 'simplepress';
+			if (in_array($rel, $failed, true)) $meta['error'] = 'not_deleted';
+			$ok = !in_array($rel, $failed, true);
+			al_log_append('file_delete', basename($rel), $meta, null, $ok ? 'ok' : 'error');
+		}
+	} elseif ($action === 'rename') {
+		$from = isset($e['from']) ? (string)$e['from'] : '';
+		$to = isset($e['to']) ? (string)$e['to'] : '';
+		if ($from === '' && $to === '') return;
+		$dir = dirname($from);
+		$meta = al_observe_meta($dir === '.' || $dir === '' ? '' : $dir);
+		$meta['from'] = basename($from);
+		$meta['by'] = 'simplepress';
+		if (isset($e['type']) && $e['type'] === 'folder') $meta['type'] = 'folder';
+		al_log_append('file_rename', basename($to), $meta, null, 'ok');
+	}
 }
 
 function al_hook_backup() {
