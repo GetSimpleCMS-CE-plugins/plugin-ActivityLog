@@ -48,7 +48,7 @@ add_action('file-uploaded', 'al_hook_file_upload');
 add_action('archive-backup', 'al_hook_backup');
 
 # File/folder deletion and SimplePress media. The core and SimplePress hooks
-# below exist only after the upstream patch (see docs/upstream-hooks.md); until
+# below exist only after the upstream patch (see ActivityLog/docs/upstream-hooks.md); until
 # then al_observe_request() covers the same operations from the request.
 add_action('file-deleted', 'al_hook_file_deleted');
 add_action('folder-deleted', 'al_hook_folder_deleted');
@@ -155,7 +155,7 @@ function al_hook_folder_deleted() {
 
 /**
  * Upstream hooks added to SimplePress' media handlers. They publish
- * $GLOBALS['sp_media_event'] (see docs/upstream-hooks.md); when the payload is
+ * $GLOBALS['sp_media_event'] (see ActivityLog/docs/upstream-hooks.md); when the payload is
  * missing the handler stays silent and the request observer handles the case.
  */
 function al_hook_sp_media($action) {

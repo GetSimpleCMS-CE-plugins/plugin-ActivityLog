@@ -30,7 +30,7 @@ No database changes. Log data lives in `data/other/logs/`.
 | Failed login | read from core | Parsed from `data/other/logs/failedlogins.log` at display time. |
 
 \* Those hooks are added by the upstream patch described in
-[`docs/upstream-hooks.md`](docs/upstream-hooks.md). Until it lands, the same
+[`ActivityLog/docs/upstream-hooks.md`](ActivityLog/docs/upstream-hooks.md). Until it lands, the same
 operations are recorded by the request observer in `inc/observe.php`, which
 verifies the result on disk at shutdown (see below).
 
