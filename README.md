@@ -29,10 +29,10 @@ No database changes. Log data lives in `data/other/logs/`.
 | Backup requested | `archive-backup` | Fires before the archive is built; `zip.php` has no hook, so this is a **request**, not a completion. |
 | Failed login | read from core | Parsed from `data/other/logs/failedlogins.log` at display time. |
 
-\* Those hooks are added by the upstream patch described in
-[`docs/upstream-hooks.md`](docs/upstream-hooks.md). Until it lands, the same
-operations are recorded by the request observer in `inc/observe.php`, which
-verifies the result on disk at shutdown (see below).
+\* Those hooks are part of GetSimple CMS CE 3.3.23.2 and SimplePress 6.8.3. On
+older cores and SimplePress versions the same operations are recorded by the
+request observer in `inc/observe.php`, which verifies the result on disk at
+shutdown (see below).
 
 ### File manager coverage
 
