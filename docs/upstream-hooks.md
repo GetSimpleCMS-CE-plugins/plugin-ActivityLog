@@ -11,7 +11,7 @@ something tells it that the action happened. Today nothing does:
   `exec_action()` / `do_action()` / `apply_filters()` anywhere in the plugin.
 
 This document is the contract the plugin expects, and the patch that provides
-it. Until the patch is merged, `inc/observe.php` covers the same operations
+it (opened as GetSimpleCMS-CE/GetSimpleCMS-CE#98). Until the patch is merged, `inc/observe.php` covers the same operations
 from the request; it turns itself off automatically as soon as a hook fires.
 
 ## Contract
@@ -80,18 +80,21 @@ no other change is needed.
 
 ## Patch 2 — `plugins/simplepress/includes/media.php`
 
-In `wp_simple_async_upload`, before the success `sp_json([...])`:
+In `wp_simple_async_upload`: initialise `$event_files = [];` next to
+`$saved`/`$errors`, append to it inside the loop right after `$saved[] = [...]`:
 
 ```php
-$event_files = array();
-foreach ($saved as $i => $item) {
-	$event_files[] = array(
-		'name'     => $item['name'],
-		'path'     => $item['path'],
-		'original' => isset($files[$i]['name']) ? (string)$files[$i]['name'] : '',
-	);
-}
-$GLOBALS['sp_media_event'] = array('files' => $event_files);
+$event_files[] = [
+	'name'     => $final_name,
+	'path'     => $sub_dir,
+	'original' => isset($file['name']) ? (string) $file['name'] : '',
+];
+```
+
+then, before the success `sp_json([...])`:
+
+```php
+$GLOBALS['sp_media_event'] = ['files' => $event_files];
 exec_action('simplepress-media-uploaded');
 ```
 
